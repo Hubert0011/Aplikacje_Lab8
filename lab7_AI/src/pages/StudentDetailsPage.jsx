@@ -1,46 +1,72 @@
-import { Link, useParams } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { studentsApi } from "../api/studentsApi";
 
-export default function StudentDetailsPage({ students }) {
+export default function StudentDetailsPage() {
   const { id } = useParams();
-  const student = students.find((s) => s.id === Number(id));
+  const navigate = useNavigate();
 
-  if (!student) {
+  const [student, setStudent] = useState(null);
+  const [status, setStatus] = useState("loading");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadStudent() {
+      setStatus("loading");
+      setError("");
+
+      try {
+        const data = await studentsApi.getById(id, {
+          signal: controller.signal
+        });
+        setStudent(data);
+        setStatus("data");
+      } catch (err) {
+        if (err.name === "AbortError") return;
+        setError(
+          err.status === 404
+            ? "Student nie istnieje."
+            : err.message
+        );
+        setStatus("error");
+      }
+    }
+
+    loadStudent();
+    return () => controller.abort();
+  }, [id]);
+
+  if (status === "loading") return <p>Ładowanie...</p>;
+
+  if (status === "error") {
     return (
-      <section className="details-panel">
-        <h2>Nie znaleziono studenta</h2>
-        <p>Student o identyfikatorze {id} nie istnieje w bazie.</p>
-        <Link to="/students">← Powrót do listy studentów</Link>
+      <section>
+        <p role="alert">{error}</p>
+        <Link to="/students">Powrót do listy studentów</Link>
       </section>
     );
   }
 
   return (
-    <section className="details-panel">
-      <h2>{student.fullName}</h2>
-      <dl className="details-list">
-        <dt>ID</dt>
-        <dd>{student.id}</dd>
+    <article>
+      <h1>{student.fullName}</h1>
+      <p><strong>E-mail:</strong> {student.email}</p>
+      <p><strong>Miasto:</strong> {student.city}</p>
+      <p><strong>Kierunek i rok:</strong> {student.fieldOfStudy}, rok {student.year}</p>
+      <p><strong>Status:</strong> {student.active ? "aktywny" : "nieaktywny"}</p>
+      <p><strong>ID:</strong> {student.id}</p>
 
-        <dt>E-mail</dt>
-        <dd>{student.email}</dd>
-
-        <dt>Miasto</dt>
-        <dd>{student.city}</dd>
-
-        <dt>Kierunek</dt>
-        <dd>{student.fieldOfStudy}</dd>
-
-        <dt>Rok studiów</dt>
-        <dd>{student.year}</dd>
-
-        <dt>Status</dt>
-        <dd>{student.active ? "Aktywny" : "Nieaktywny"}</dd>
-
-        <dt>Data utworzenia</dt>
-        <dd>{new Date(student.createdAt).toLocaleString("pl-PL")}</dd>
-      </dl>
-
-      <Link to="/students">← Powrót do listy studentów</Link>
-    </section>
+      <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
+        <button
+          type="button"
+          onClick={() => navigate(`/students/${student.id}/edit`)}
+        >
+          Edytuj
+        </button>
+        <Link to="/students">Powrót do listy</Link>
+      </div>
+    </article>
   );
 }
