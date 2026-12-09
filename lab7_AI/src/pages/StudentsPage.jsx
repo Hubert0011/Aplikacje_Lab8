@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { studentsApi } from "../api/studentsApi";
+import StudentForm from "../components/StudentForm";
 import StudentList from "../components/StudentList";
 
 export default function StudentsPage() {
@@ -41,12 +42,19 @@ export default function StudentsPage() {
     return () => controller.abort();
   }, [reloadKey]);
 
+  async function handleAddStudent(payload) {
+    await studentsApi.create(payload);
+    setReloadKey((value) => value + 1);
+  }
+
   function handleSelect(id) {
     navigate(`/students/${id}`);
   }
 
   return (
     <section>
+      <StudentForm onSubmit={handleAddStudent} submitLabel="Dodaj studenta" />
+
       <div style={{ marginBottom: "12px" }}>
         <strong>Liczba studentów:</strong> {pageData.total} |{" "}
         <strong>Strona:</strong> {pageData.page} z {pageData.pages}

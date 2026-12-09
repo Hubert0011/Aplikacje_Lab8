@@ -1,112 +1,215 @@
-import { useState } from "react";
-import { validateStudent } from "../utils/validation";
+import { useEffect, useState } from "react";
+import {
+  normalizeStudentPayload,
+  mapProblemDetailsErrors
+} from "../utils/studentPayload";
 
-const emptyForm = {
+const EMPTY_FORM = {
   fullName: "",
   email: "",
   city: "",
   fieldOfStudy: "",
-  year: "1"
+  year: 1,
+  active: true
 };
 
-export default function StudentForm({ onAdd, existingEmails = [] }) {
-  const [form, setForm] = useState(emptyForm);
-  const [errors, setErrors] = useState({});
+export default function StudentForm({
+  initialValues = null,
+  onSubmit,
+  submitLabel = "Dodaj studenta"
+}) {
+  const [form, setForm] = useState(initialValues ?? EMPTY_FORM);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [submitError, setSubmitError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    setForm(initialValues ?? EMPTY_FORM);
+    setFieldErrors({});
+    setSubmitError("");
+  }, [initialValues]);
 
   function handleChange(event) {
-    const { name, value } = event.target;
-    setForm((current) => ({
-      ...current,
-      [name]: value
+    const { name, value, type, checked } = event.target;
+    setForm((prev) => ({
+      ...prev,
+      [name]: type === "checkbox" ? checked : value
     }));
+
+    if (fieldErrors[name]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[name];
+        return next;
+      });
+    }
   }
 
-  function handleSubmit(event) {
-    event.preventDefault();
-    const nextErrors = validateStudent(form, existingEmails);
-    setErrors(nextErrors);
+  function validateClient(payload) {
+    const errors = {};
+    if (payload.fullName.length < 3) {
+      errors.fullName = "Imię i nazwisko musi mieć co najmniej 3 znaki.";
+    }
+    if (!payload.email.includes("@")) {
+      errors.email = "Podaj poprawny adres e-mail.";
+    }
+    if (!payload.city) {
+      errors.city = "Miasto jest wymagane.";
+    }
+    if (!payload.fieldOfStudy) {
+      errors.fieldOfStudy = "Kierunek studiów jest wymagany.";
+    }
+    if (!Number.isInteger(payload.year) || payload.year < 1 || payload.year > 5) {
+      errors.year = "Rok studiów musi być liczbą całkowitą z zakresu 1–5.";
+    }
+    return errors;
+  }
 
-    if (Object.keys(nextErrors).length > 0) {
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setSubmitError("");
+
+    const payload = normalizeStudentPayload(form);
+    const clientErrors = validateClient(payload);
+
+    if (Object.keys(clientErrors).length > 0) {
+      setFieldErrors(clientErrors);
       return;
     }
 
-    onAdd({
-      fullName: form.fullName.trim(),
-      email: form.email.trim(),
-      city: form.city.trim(),
-      fieldOfStudy: form.fieldOfStudy.trim(),
-      year: Number(form.year)
-    });
+    setFieldErrors({});
+    setSubmitting(true);
 
-    setForm(emptyForm);
-    setErrors({});
+    try {
+      await onSubmit(payload);
+      if (!initialValues) {
+        setForm(EMPTY_FORM);
+      }
+    } catch (err) {
+      if (err.status === 400) {
+        const serverFieldErrors = mapProblemDetailsErrors(err);
+        if (Object.keys(serverFieldErrors).length > 0) {
+          setFieldErrors(serverFieldErrors);
+        } else {
+          setSubmitError(err.message);
+        }
+      } else if (err.status === 409) {
+        setFieldErrors({ email: err.message || "Student o takim adresie e-mail już istnieje." });
+      } else {
+        setSubmitError(err.message || "Nie udało się zapisać studenta.");
+      }
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
-    <form className="student-form" onSubmit={handleSubmit} noValidate>
-      <h2>Nowy student</h2>
+    <form onSubmit={handleSubmit} style={{ marginBottom: "24px" }} noValidate>
+      <h2>{initialValues ? "Edytuj dane studenta" : "Dodaj nowego studenta"}</h2>
 
-      <div className="form-group">
-        <label htmlFor="fullName">Imię i nazwisko</label>
-        <input
-          id="fullName"
-          name="fullName"
-          value={form.fullName}
-          onChange={handleChange}
-        />
-        {errors.fullName && <p className="error-msg" role="alert">{errors.fullName}</p>}
+      {submitError && (
+        <p role="alert" style={{ color: "#ff6b6b" }}>
+          {submitError}
+        </p>
+      )}
+
+      <div style={{ marginBottom: "10px" }}>
+        <label>
+          Imię i nazwisko:{" "}
+          <input
+            type="text"
+            name="fullName"
+            value={form.fullName}
+            onChange={handleChange}
+            disabled={submitting}
+          />
+        </label>
+        {fieldErrors.fullName && (
+          <div style={{ color: "#ff6b6b", fontSize: "0.9em" }}>{fieldErrors.fullName}</div>
+        )}
       </div>
 
-      <div className="form-group">
-        <label htmlFor="email">E-mail</label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          value={form.email}
-          onChange={handleChange}
-        />
-        {errors.email && <p className="error-msg" role="alert">{errors.email}</p>}
+      <div style={{ marginBottom: "10px" }}>
+        <label>
+          E-mail:{" "}
+          <input
+            type="email"
+            name="email"
+            value={form.email}
+            onChange={handleChange}
+            disabled={submitting}
+          />
+        </label>
+        {fieldErrors.email && (
+          <div style={{ color: "#ff6b6b", fontSize: "0.9em" }}>{fieldErrors.email}</div>
+        )}
       </div>
 
-      <div className="form-group">
-        <label htmlFor="city">Miasto</label>
-        <input
-          id="city"
-          name="city"
-          value={form.city}
-          onChange={handleChange}
-        />
-        {errors.city && <p className="error-msg" role="alert">{errors.city}</p>}
+      <div style={{ marginBottom: "10px" }}>
+        <label>
+          Miasto:{" "}
+          <input
+            type="text"
+            name="city"
+            value={form.city}
+            onChange={handleChange}
+            disabled={submitting}
+          />
+        </label>
+        {fieldErrors.city && (
+          <div style={{ color: "#ff6b6b", fontSize: "0.9em" }}>{fieldErrors.city}</div>
+        )}
       </div>
 
-      <div className="form-group">
-        <label htmlFor="fieldOfStudy">Kierunek</label>
-        <input
-          id="fieldOfStudy"
-          name="fieldOfStudy"
-          value={form.fieldOfStudy}
-          onChange={handleChange}
-        />
-        {errors.fieldOfStudy && <p className="error-msg" role="alert">{errors.fieldOfStudy}</p>}
+      <div style={{ marginBottom: "10px" }}>
+        <label>
+          Kierunek studiów:{" "}
+          <input
+            type="text"
+            name="fieldOfStudy"
+            value={form.fieldOfStudy}
+            onChange={handleChange}
+            disabled={submitting}
+          />
+        </label>
+        {fieldErrors.fieldOfStudy && (
+          <div style={{ color: "#ff6b6b", fontSize: "0.9em" }}>{fieldErrors.fieldOfStudy}</div>
+        )}
       </div>
 
-      <div className="form-group">
-        <label htmlFor="year">Rok studiów</label>
-        <input
-          id="year"
-          name="year"
-          type="number"
-          min="1"
-          max="5"
-          value={form.year}
-          onChange={handleChange}
-        />
-        {errors.year && <p className="error-msg" role="alert">{errors.year}</p>}
+      <div style={{ marginBottom: "10px" }}>
+        <label>
+          Rok studiów (1–5):{" "}
+          <input
+            type="number"
+            name="year"
+            min="1"
+            max="5"
+            value={form.year}
+            onChange={handleChange}
+            disabled={submitting}
+          />
+        </label>
+        {fieldErrors.year && (
+          <div style={{ color: "#ff6b6b", fontSize: "0.9em" }}>{fieldErrors.year}</div>
+        )}
       </div>
 
-      <button type="submit" className="btn-primary" disabled={!form.fullName.trim()}>
-        Dodaj studenta
+      <div style={{ marginBottom: "12px" }}>
+        <label>
+          <input
+            type="checkbox"
+            name="active"
+            checked={Boolean(form.active)}
+            onChange={handleChange}
+            disabled={submitting}
+          />{" "}
+          Aktywny
+        </label>
+      </div>
+
+      <button type="submit" disabled={submitting}>
+        {submitting ? "Zapisywanie..." : submitLabel}
       </button>
     </form>
   );
