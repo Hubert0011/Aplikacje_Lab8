@@ -1,65 +1,76 @@
 export default function StudentFilters({
-  searchQuery,
-  onSearchChange,
-  fieldOfStudy,
-  onFieldChange,
-  sort,
-  onSortChange,
-  order,
-  onOrderChange,
-  availableFields = []
+  filters,
+  onFilterChange,
+  onReset
 }) {
+  function handleChange(event) {
+    const { name, value } = event.target;
+    onFilterChange(name, value);
+  }
+
   return (
-    <section className="filters-panel" aria-label="Filtrowanie i sortowanie">
-      <div className="form-group">
-        <label htmlFor="searchQuery">Szukaj studenta</label>
-        <input
-          id="searchQuery"
-          type="text"
-          value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Imię lub nazwisko..."
-        />
-      </div>
+    <section
+      aria-label="Filtrowanie i sortowanie"
+      style={{
+        marginBottom: "20px",
+        padding: "12px",
+        border: "1px solid #333",
+        borderRadius: "6px"
+      }}
+    >
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", justifyContent: "center" }}>
+        <label>
+          Szukaj:{" "}
+          <input
+            type="text"
+            name="q"
+            placeholder="Imię, nazwisko lub e-mail..."
+            value={filters.q}
+            onChange={handleChange}
+          />
+        </label>
 
-      <div className="form-group">
-        <label htmlFor="fieldFilter">Kierunek studiów</label>
-        <select
-          id="fieldFilter"
-          value={fieldOfStudy}
-          onChange={(e) => onFieldChange(e.target.value)}
-        >
-          <option value="">Wszystkie kierunki</option>
-          {availableFields.map((field) => (
-            <option key={field} value={field}>
-              {field}
-            </option>
-          ))}
-        </select>
-      </div>
+        <label>
+          Miasto:{" "}
+          <input
+            type="text"
+            name="city"
+            placeholder="np. Lublin"
+            value={filters.city}
+            onChange={handleChange}
+          />
+        </label>
 
-      <div className="form-group">
-        <label htmlFor="sortField">Sortuj według</label>
-        <select
-          id="sortField"
-          value={sort}
-          onChange={(e) => onSortChange(e.target.value)}
-        >
-          <option value="fullName">Imię i nazwisko</option>
-          <option value="year">Rok studiów</option>
-        </select>
-      </div>
+        <label>
+          Status:{" "}
+          <select name="active" value={filters.active} onChange={handleChange}>
+            <option value="">Wszyscy</option>
+            <option value="true">Tylko aktywni</option>
+            <option value="false">Tylko nieaktywni</option>
+          </select>
+        </label>
 
-      <div className="form-group">
-        <label htmlFor="sortOrder">Kolejność</label>
-        <select
-          id="sortOrder"
-          value={order}
-          onChange={(e) => onOrderChange(e.target.value)}
-        >
-          <option value="asc">Rosnąco</option>
-          <option value="desc">Malejąco</option>
-        </select>
+        <label>
+          Sortuj według:{" "}
+          <select name="sort" value={filters.sort} onChange={handleChange}>
+            <option value="id">ID</option>
+            <option value="fullName">Imię i nazwisko</option>
+            <option value="city">Miasto</option>
+            <option value="year">Rok studiów</option>
+          </select>
+        </label>
+
+        <label>
+          Kierunek:{" "}
+          <select name="order" value={filters.order} onChange={handleChange}>
+            <option value="asc">Rosnąco (ASC)</option>
+            <option value="desc">Malejąco (DESC)</option>
+          </select>
+        </label>
+
+        <button type="button" onClick={onReset}>
+          Wyczyść filtry
+        </button>
       </div>
     </section>
   );
